@@ -1,4 +1,5 @@
 ﻿#include "../exercise.h"
+#include <algorithm>
 #include <cstring>
 // READ: 类模板 <https://zh.cppreference.com/w/cpp/language/class_template>
 
@@ -10,6 +11,10 @@ struct Tensor4D {
     Tensor4D(unsigned int const shape_[4], T const *data_) {
         unsigned int size = 1;
         // TODO: 填入正确的 shape 并计算 size
+        for (int i = 0; i < 4; i++) {
+            size *= shape_[i];
+            this->shape[i] = shape_[i];
+        }
         data = new T[size];
         std::memcpy(data, data_, size * sizeof(T));
     }
@@ -28,6 +33,41 @@ struct Tensor4D {
     // 则 `this` 与 `others` 相加时，3 个形状为 `[1, 2, 1, 4]` 的子张量各自与 `others` 对应项相加。
     Tensor4D &operator+=(Tensor4D const &others) {
         // TODO: 实现单向广播的加法
+        for (int i = 0; i < 4; i++) {
+            if (others.shape[i] != this->shape[i] && others.shape[i] != 1) {
+                return *this;
+            }
+        }
+        unsigned int coef[4] = {0, 0, 0, 1};
+        unsigned int others_coef[4] = {0, 0, 0, 1};
+        for (int i = 2; i >= 0; i--) {
+            coef[i] = shape[i + 1] * coef[i + 1];
+            others_coef[i] = others.shape[i + 1] * others_coef[i + 1];
+        }
+        unsigned int count[4] = {0, 0, 0, 0};
+        unsigned int others_count[4] = {0, 0, 0, 0};
+        bool all_zeros = true;
+        do {
+            unsigned int left = 0, right = 0;
+            for (int i = 0; i < 4; i++) {
+                left += count[i] * coef[i];
+                right += others_count[i] * others_coef[i];
+            }
+            this->data[left] += others.data[right];
+            count[3] += 1;
+            others_count[3] += 1;
+            all_zeros = true;
+            for (int i = 3; i >= 0; i--) {
+                if (count[i] == this->shape[i]) {
+                    count[i] = 0;
+                    if (i - 1 > 0) {
+                        count[i - 1] += 1;
+                    }
+                }
+                others_count[i] = std::min(count[i], others.shape[i] - 1);
+                all_zeros = all_zeros && (count[i] == 0);
+            }
+        } while (!all_zeros);
         return *this;
     }
 };
